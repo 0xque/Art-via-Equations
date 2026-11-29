@@ -49,3 +49,11 @@ For the benchmark photo fixtures, run `tools/fixtures.py` without `--synthetic`.
 ```sh
 python tools/benchmark.py /tmp/equations-baseline /tmp/equations-fixtures /tmp/equations-bench
 ```
+
+## Host without a server
+
+Run `npm ci`, `npm run build`, then `python tools/build-static.py /tmp/equations-site`.
+Deploy that directory as a static site. This build runs the same bounded Python contour
+processor in its own browser worker. The initial engine download is cached by the browser.
+Images are never sent to the host. Cancel stops the local worker; a subsequent trace can
+reload it. The original Flask command and API remain available for local use.

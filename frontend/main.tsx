@@ -9,7 +9,7 @@ import { Icon } from "./querencia/Icon";
 import { ActivityIsland, LiquidMenu, NotificationStack } from "./querencia/MotionPatterns";
 import { Button, Empty, Modal, Segmented, Select, Stat, Status, Surface, TextField } from "./querencia/Primitives";
 import { ConstraintSplitPanes } from "./querencia/ProductInteractions";
-import { bytes, useTrace } from "./trace";
+import { bytes, localTrace, useTrace } from "./trace";
 import "./querencia/tokens.css";
 import "./workbench.css";
 
@@ -271,7 +271,7 @@ function Workbench() {
                                     <span title={trace.selection.name}>{trace.selection.name}</span>
                                     <small>{bytes(trace.selection.size)}</small>
                                 </div>}
-                                <p id="file-hint">Drop a JPEG, PNG, WebP, GIF or BMP up to 24 MiB.</p>
+                                <p id="file-hint">Drop a JPEG, PNG, WebP, GIF or BMP up to 24 MiB.{localTrace && " Images stay on this device."}</p>
                             </div>
                             <div className="settings">
                                 {field("colors")}
@@ -341,7 +341,7 @@ function Workbench() {
                             <Stat label="Vertices" value={number.format(result.stats.vertices)} />
                             <Stat label="Colors used" value={`${result.stats.used_colors} / ${result.stats.requested_colors}`} />
                             <Stat label="Trace time" value={`${number.format(result.stats.conversion_ms)} ms`} />
-                            <Stat label="Response size" value={bytes(result.size)} />
+                            <Stat label={localTrace ? "Trace data" : "Response size"} value={bytes(result.size)} />
                         </div>}
                         <FileDisclosure filename="Polygon equations" open={inspecting} onOpenChange={setInspecting}
                             subtitle={stats ? `${number.format(stats.total_polygons)} in drawing order` : "Available after tracing"}>

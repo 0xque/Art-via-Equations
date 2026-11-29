@@ -1,5 +1,6 @@
 let polygons;
 let stats;
+const browserTrace = new URL(self.location.href).searchParams.get("mode") === "browser";
 
 function coordinates(points) {
     const scale = 20 / Math.max(stats.width, stats.height);
@@ -59,16 +60,25 @@ function exportFile(format) {
 }
 
 async function convert({ file, query }) {
-    const response = await fetch(`/api/process?${query}`, { method: 'POST', body: file });
-    const buffer = await response.arrayBuffer();
-    const result = JSON.parse(new TextDecoder().decode(buffer));
-    if (!response.ok || !result.success) throw new Error(result.error || 'The server could not trace this image.');
+    let result, size;
+    if (browserTrace) {
+        const { traceHere } = await import("/static/browser-trace.js");
+        const json = await traceHere(file, new URLSearchParams(query));
+        size = new TextEncoder().encode(json).byteLength;
+        result = JSON.parse(json);
+    } else {
+        const response = await fetch(`/api/process?${query}`, { method: "POST", body: file });
+        const buffer = await response.arrayBuffer();
+        size = buffer.byteLength;
+        result = JSON.parse(new TextDecoder().decode(buffer));
+    }
+    if (!result.success) throw new Error(result.error || "Could not trace this image.");
     postMessage({ type: 'rendering' });
 
     ({ stats, polygons } = result.data);
     const bytes = Uint8Array.from(atob(result.data.source_png), (character) => character.charCodeAt(0));
     const source = new Blob([bytes], { type: 'image/png' });
-    postMessage({ type: 'result', source, vector: svgBlob(), stats, size: buffer.byteLength });
+    postMessage({ type: 'result', source, vector: svgBlob(), stats, size });
 }
 
 self.addEventListener('message', async ({ data }) => {

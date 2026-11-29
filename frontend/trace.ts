@@ -28,7 +28,7 @@ type Equation = {
 };
 export type Format = "svg" | "equations" | "desmos";
 type WorkerMessage =
-    | { type: "rendering" }
+    | { type: "rendering" | "preparing" | "tracing" }
     | ({ type: "result"; source: Blob } & Pick<Result, "stats" | "size" | "vector">)
     | ({ type: "equation" } & Equation)
     | { type: "export"; format: Exclude<Format, "svg">; blob: Blob }
@@ -48,7 +48,7 @@ function isStats(value: unknown): value is Stats {
 function isWorkerMessage(value: unknown): value is WorkerMessage {
     if (!isRecord(value)) return false;
     switch (value.type) {
-        case "rendering": return true;
+        case "preparing": case "tracing": case "rendering": return true;
         case "result":
             return value.source instanceof Blob && value.vector instanceof Blob &&
                 typeof value.size === "number" && isStats(value.stats);
@@ -73,6 +73,7 @@ type Feedback = { id: string; kind: "success" | "error"; message: string };
 type ExportAction = "download" | "copy";
 const extensions = { svg: "svg", equations: "txt", desmos: "js" };
 const maxBytes = 24 * 1024 ** 2;
+export const localTrace = document.querySelector('meta[name="trace-mode"]')?.getAttribute("content") === "browser";
 
 export function bytes(size: number) {
     if (size >= 1024 ** 2) return `${(size / 1024 ** 2).toFixed(1)} MiB`;
@@ -100,7 +101,7 @@ export function useTrace(onFinish: (success: boolean) => void) {
         function release(event?: PageTransitionEvent) {
             if (event?.persisted) return;
             if (activeJob.current) {
-                fetch(`/api/process/${activeJob.current}`, { method: "DELETE", keepalive: true }).catch(() => {});
+                if (!localTrace) fetch(`/api/process/${activeJob.current}`, { method: "DELETE", keepalive: true }).catch(() => {});
                 activeJob.current = null;
             }
             worker.current?.terminate();
@@ -118,9 +119,11 @@ export function useTrace(onFinish: (success: boolean) => void) {
         };
     }, []);
 
-    function reset() {
-        worker.current?.terminate();
-        worker.current = null;
+    function reset(keepWorker = false) {
+        if (!keepWorker) {
+            worker.current?.terminate();
+            worker.current = null;
+        }
         if (result.current) {
             URL.revokeObjectURL(result.current.sourceUrl);
             URL.revokeObjectURL(result.current.vectorUrl);
@@ -138,7 +141,7 @@ export function useTrace(onFinish: (success: boolean) => void) {
         const job = activeJob.current;
         activeJob.current = null;
         if (!job) return;
-        if (outcome === "cancel") {
+        if (outcome === "cancel" && !localTrace) {
             fetch(`/api/process/${job}`, { method: "DELETE", keepalive: true }).catch(() => {});
         }
         onFinish(outcome === "success");
@@ -152,8 +155,9 @@ export function useTrace(onFinish: (success: boolean) => void) {
     }
 
     function attach(next: File) {
+        const keepWorker = localTrace && !activeJob.current && !exportAction.current;
         endJob("cancel");
-        reset();
+        reset(keepWorker);
         setSelection(next);
         if (next.size === 0) {
             setRun({ kind: "error", message: "Choose another image.", detail: "This file is empty." });
@@ -219,6 +223,12 @@ export function useTrace(onFinish: (success: boolean) => void) {
 
     function receive(message: WorkerMessage, current: Worker) {
         switch (message.type) {
+            case "preparing":
+                setRun({ kind: "uploading", message: "Loading the tracing engine…" });
+                break;
+            case "tracing":
+                setRun({ kind: "uploading", message: "Tracing on this device…" });
+                break;
             case "rendering":
                 setRun({ kind: "rendering", message: "Preparing previews…" });
                 break;
@@ -237,7 +247,7 @@ export function useTrace(onFinish: (success: boolean) => void) {
                 break;
             }
             case "equation":
-                if (equationIndex.current === message.index) setEquation(message);
+                if (result.current && equationIndex.current === message.index) setEquation(message);
                 break;
             case "export":
                 void finishExport(message, current);
@@ -256,21 +266,24 @@ export function useTrace(onFinish: (success: boolean) => void) {
 
     function start(query: URLSearchParams) {
         if (!file || activeJob.current) return;
-        reset();
+        reset(localTrace && !exportAction.current);
         try {
             const job = crypto.randomUUID();
             activeJob.current = job;
             query.set("job", job);
-            setRun({ kind: "uploading", message: "Uploading and tracing…" });
-            const current = worker.current = new Worker("/static/trace-worker.js");
-            current.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
-                if (worker.current !== current) return;
-                if (isWorkerMessage(data)) receive(data, current);
-                else fail("The trace worker returned an invalid response. Retry the trace.", true);
-            });
-            current.addEventListener("error", () => {
-                if (worker.current === current) fail("The trace worker stopped. Retry the trace.", true);
-            });
+            setRun({ kind: "uploading", message: localTrace ? "Preparing trace…" : "Uploading and tracing…" });
+            const existing = worker.current;
+            const current = worker.current = existing ?? new Worker(localTrace ? "/static/trace-worker.js?mode=browser" : "/static/trace-worker.js", localTrace ? { type: "module" } : undefined);
+            if (!existing) {
+                current.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
+                    if (worker.current !== current) return;
+                    if (isWorkerMessage(data)) receive(data, current);
+                    else fail("The trace worker returned an invalid response. Retry the trace.", true);
+                });
+                current.addEventListener("error", () => {
+                    if (worker.current === current) fail("The trace worker stopped. Retry the trace.", true);
+                });
+            }
             current.postMessage({ type: "convert", file, query: query.toString() });
         } catch {
             fail("Could not start the trace worker. Retry the trace.");

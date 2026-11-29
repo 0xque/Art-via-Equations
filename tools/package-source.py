@@ -24,7 +24,7 @@ with ZipFile(build / "workbench-source.zip", "w", ZIP_DEFLATED) as archive:
         root / name for name in (
             "README.md", "package.json", "package-lock.json", "tsconfig.json",
             "app.py", "requirements.txt", "modules/processor.py",
-            "static/index.html", "static/export.html", "static/trace-worker.js",
+            "static/index.html", "static/export.html", "static/trace-worker.js", "static/browser-trace.js", "static/browser-runtime-notices.txt",
         )
     ]
     for directory in ("frontend", "tools"):

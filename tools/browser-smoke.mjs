@@ -46,7 +46,8 @@ try {
     await page.getByRole('button', { name: 'Help' }).click();
     await page.getByRole('heading', { name: 'Keyboard shortcuts' }).waitFor();
     await page.keyboard.press('Escape');
-    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Help⌄');
+    await page.getByRole('heading', { name: 'Keyboard shortcuts' }).waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.textContent.trim() === 'Help⌄');
     await page.screenshot({ path: path.join(output, 'desktop-empty.png'), fullPage: true });
 
     const picker = page.waitForEvent('filechooser');
