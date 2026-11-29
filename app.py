@@ -1,94 +1,91 @@
-"""
-app.py - Flask Backend for Desmos V2
-=====================================
-High-density image-to-polygon vectorization
-"""
+"""Local Flask workbench for converting raster images to equations."""
 
-from flask import Flask, request, jsonify, send_from_directory
-from flask_cors import CORS
-import sys
-import os
+import io
+from threading import Event, Lock
+from uuid import UUID
 
-sys.path.insert(0, os.path.dirname(__file__))
+import cv2
+from flask import Flask, jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
 
-from modules.processor import process_image, generate_desmos_script
+from modules.processor import MAX_FILE_BYTES, ConversionError, process_image
 
 app = Flask(__name__, static_folder="static")
-CORS(app)
+app.config["MAX_CONTENT_LENGTH"] = MAX_FILE_BYTES
+cv2.setNumThreads(2)
+
+# The local workbench has one conversion in flight. Cancellation uses a separate request.
+job_lock = Lock()
+active_jobs = {}
 
 
-@app.route("/")
+def failure(message, status):
+    return jsonify(success=False, error=message), status
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def too_large(_):
+    return failure("Choose a file up to 24 MiB.", 413)
+
+
+@app.get("/")
 def index():
-    return send_from_directory("static", "index.html")
+    return app.send_static_file("index.html")
 
 
-@app.route("/static/<path:path>")
-def serve_static(path):
-    return send_from_directory("static", path)
-
-
-@app.route("/api/process", methods=["POST"])
+@app.post("/api/process")
 def process():
-    """Process image and return vectorized polygons"""
     try:
-        data = request.get_json()
-        if not data or "image" not in data:
-            return jsonify({"success": False, "error": "No image provided"}), 400
+        job_id = str(UUID(request.args["job"])) if "job" in request.args else None
+        resolution = int(request.args.get("resolution", "768"))
+        num_colors = int(request.args.get("colors", "48"))
+        epsilon = float(request.args.get("epsilon", "0.0005"))
+        min_area = float(request.args.get("min_area", "1"))
+    except ValueError:
+        return failure("The conversion settings are invalid.", 400)
+    if not request.content_length:
+        return failure("Choose an image before tracing.", 400)
+    if request.content_length > MAX_FILE_BYTES:
+        return too_large(None)
 
-        image_data = data["image"]
-        epsilon = float(data.get("epsilon", 0.0001))  # 0.0001 = Maximum density
-        num_colors = int(data.get("num_colors", 256))  # Max colors
-        min_area = int(data.get("min_area", 0))  # No minimum
+    with job_lock:
+        if active_jobs:
+            return failure("A trace is still finishing. Retry in a moment.", 409)
+        cancelled = active_jobs[job_id] = Event()
 
-        processed = process_image(
-            image_data, epsilon=epsilon, num_colors=num_colors, min_area=min_area
+    def check_cancel():
+        if cancelled.is_set():
+            raise ConversionError("Conversion cancelled.", 409)
+
+    try:
+        # OpenCV uses a per-thread random generator. Make identical runs reproducible.
+        cv2.setRNGSeed(17)
+        # Pillow needs a seekable stream. Werkzeug bounds the bytes before buffering.
+        result = process_image(
+            io.BytesIO(request.stream.read()), resolution=resolution, num_colors=num_colors,
+            epsilon=epsilon, min_area=min_area, check_cancel=check_cancel,
         )
-
-        desmos_script = generate_desmos_script(processed)
-        desmos_strings = [poly["latex"] for poly in processed["polygons"]]
-        desmos_expressions = [
-            {
-                "latex": poly["latex"],
-                "color": poly["hex_color"],
-                "fill": True,
-                "fillOpacity": 1,
-                "lineWidth": 0.6,
-                "lineOpacity": 1,
-                "lineColor": poly["hex_color"],
-            }
-            for poly in processed["polygons"]
-        ]
-
-        return jsonify(
-            {
-                "success": True,
-                "data": {
-                    "stats": processed["stats"],
-                    "desmos_script": desmos_script,
-                    "desmos_strings": desmos_strings,
-                    "desmos_expressions": desmos_expressions,
-                    "polygon_count": processed["stats"]["total_polygons"],
-                    "background_color": processed["background_color"],
-                },
-            }
-        )
-
-    except Exception as e:
-        import traceback
-
-        traceback.print_exc()
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify(success=True, data=result)
+    except ConversionError as error:
+        return failure(str(error), error.status)
+    finally:
+        with job_lock:
+            del active_jobs[job_id]
 
 
-@app.route("/api/health", methods=["GET"])
+@app.delete("/api/process/<uuid:job_id>")
+def cancel(job_id):
+    with job_lock:
+        event = active_jobs.get(str(job_id))
+        if event is not None:
+            event.set()
+    return "", 204
+
+
+@app.get("/api/health")
 def health():
-    return jsonify({"status": "ok", "service": "desmos-v2"})
+    return jsonify(status="ok", service="desmos-v2")
 
 
 if __name__ == "__main__":
-    print("=" * 60)
-    print("  Desmos V2 - 1:1 Visual Parity Pipeline")
-    print("  Running on http://localhost:5556")
-    print("  RDP Epsilon: 0.0001 | Colors: 256 | Precision: 4")
-    print("=" * 60)
-    app.run(host="0.0.0.0", port=5556, debug=True)
+    app.run(host="127.0.0.1", port=5556, threaded=True)

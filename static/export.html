@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Desmos import guide · Art via Equations</title>
+    <link rel="stylesheet" href="/static/build/main.css">
+</head>
+<body>
+    <main class="guide-content">
+        <p><a href="/">Back to Art via Equations</a></p>
+        <h1>Desmos import guide</h1>
+        <p>The Desmos script applies the equations, colors, drawing order and opacity to a graphing calculator instance named <code>Calc</code>. It replaces the instance’s current graph.</p>
+        <ol>
+            <li>Open a blank graph in your Desmos API embedding. The public calculator also exposes <code>Calc</code> in its developer console when available.</li>
+            <li>Run the generated JavaScript in that calculator’s developer console. Read the script before running it.</li>
+            <li>Once the polygons have loaded, you can save the graph in Desmos or call <code>Calc.getState()</code> in the console to obtain the calculator state.</li>
+        </ol>
+        <p>Large graphs may take time to import. The plain-text export has one polygon equation per line. Use the Desmos script to retain styling.</p>
+    </main>
+</body>
+</html>
