@@ -1,6 +1,8 @@
 /* Semantic defaults from Parallax main, with explicit normalization of near duplicates.
    Tokens are scoped to an individual root or inherited from :root. */
 :root, .q-theme {
+  --q-color-scheme: dark;
+  color-scheme: var(--q-color-scheme);
   --color-surface-canvas: #09090b;
   --color-surface-section: #18181e;
   --color-surface-card: #212129;
@@ -80,4 +82,35 @@
     --control-height-md: 40px;
     --control-height-lg: 44px;
   }
+}
+
+[data-gallery-theme="light"],
+[data-gallery-theme="light"] .q-theme {
+  --q-color-scheme: light;
+  --color-surface-canvas: #fafafc;
+  --color-surface-section: #eceef2;
+  --color-surface-card: #fff;
+  --color-surface-popover: #f4f5f8;
+  --color-border-default: rgb(26 27 34 / .14);
+  --color-border-strong: rgb(26 27 34 / .26);
+  --color-border-control: #70717a;
+  --color-text-primary: #1a1b22;
+  --color-text-secondary: #454652;
+  --color-text-tertiary: #595b67;
+  --color-action-primary: #1a1b22;
+  --color-action-on-primary: #fff;
+  --color-action-hover: #343640;
+  --color-brand-primary: #006985;
+  --color-brand-secondary: #a6225a;
+  --color-data-tertiary: #8a4d0c;
+  --color-status-success: #176445;
+  --color-status-warning: #805016;
+  --color-status-error: #9a303e;
+  --color-status-info: var(--color-brand-primary);
+  --color-focus: #1a1b22;
+  --color-control-fill: rgb(26 27 34 / .06);
+  --color-control-hover: rgb(26 27 34 / .10);
+  --color-control-selected: rgb(26 27 34 / .14);
+  --elevation-raised: 0 0 0 1px var(--color-border-default), 0 1px 2px rgb(26 27 34 / .08);
+  --elevation-floating: 0 0 0 1px var(--color-border-default), 0 4px 12px rgb(26 27 34 / .10), 0 12px 32px rgb(26 27 34 / .12);
 }

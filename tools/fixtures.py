@@ -1,4 +1,4 @@
-"""Make deterministic QA images. The photo is the installed ImageMagick docs example."""
+"""Make deterministic QA images, optionally with synthetic inputs only."""
 import argparse
 from pathlib import Path
 
@@ -17,7 +17,7 @@ def make_fixtures(destination, photo):
     draw.polygon([(13, 216), (82, 186), (162, 211), (245, 176), (346, 213), (346, 238), (13, 238)], fill="#e39459")
     draw.line((69, 220, 155, 220, 197, 207, 275, 207), fill="#f4d591", width=2)
     illustration.save(destination / "illustration.png")
-    with Image.open(photo) as image:
+    with Image.open(photo) if photo else illustration.copy() as image:
         image.save(destination / "photo.jpg", quality=93)
         image.resize((7680, 5120), Image.Resampling.BICUBIC).save(destination / "large.jpg", quality=93)
     alpha = Image.new("RGBA", (200, 120), "#00000000")
@@ -32,5 +32,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("destination", type=Path)
     parser.add_argument("--photo", type=Path, default=Path("/usr/share/doc/ImageMagick-7/www/image/mountains.jpg"))
+    parser.add_argument("--synthetic", action="store_true", help="Use the generated illustration for the JPEG fixtures.")
     args = parser.parse_args()
-    make_fixtures(args.destination, args.photo)
+    make_fixtures(args.destination, None if args.synthetic else args.photo)
