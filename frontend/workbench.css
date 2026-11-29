@@ -59,10 +59,13 @@ h2 { font-size: var(--font-size-h3); }
 }
 .sidebar, .workspace, .inspector, form { display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
 .sidebar > h2 { min-height: 40px; display: flex; align-items: center; }
+.sidebar .q-surface, .sidebar form { grid-template-columns: minmax(0, 1fr); }
 .sidebar .q-surface > header { display: none; }
 .sidebar form { gap: var(--space-3); }
 .drop-target {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     justify-items: start;
     gap: var(--space-2);
     padding: var(--space-3);
@@ -77,9 +80,10 @@ h2 { font-size: var(--font-size-h3); }
     align-items: baseline;
     gap: 8px;
     width: 100%;
+    min-width: 0;
     font-size: var(--font-size-caption);
 }
-.attachment span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attachment small { flex: none; color: var(--color-text-secondary); }
 .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .contour-fields { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
