@@ -1,0 +1,36 @@
+/* Adapted from orchard-preview/src/lib/components/ui/Progress.svelte. */
+.progress {
+    --bar: 0.25rem;
+    --tone: var(--color-action-primary);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.progress .track {
+    position: relative;
+    height: var(--bar);
+    border-radius: var(--radius-full);
+    background: var(--color-control-selected);
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.progress .sweep {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    border-radius: inherit;
+    background: var(--tone);
+    animation: progress-sweep 1.5s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+}
+
+@keyframes progress-sweep {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress .sweep { animation: none; }
+}
