@@ -374,7 +374,6 @@ function Workbench() {
             </main>
 
             <footer className="page-footer">
-                <span>Uses Querencia Design (Parallax, derived from Kairos). Provided without warranty.</span>
                 <nav aria-label="Source and license">
                     <a href="/static/build/workbench-source.zip">Workbench source</a>
                     <a href="/static/build/LICENSE">AGPL-3.0</a>
